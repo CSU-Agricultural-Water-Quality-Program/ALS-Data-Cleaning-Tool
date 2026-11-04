@@ -1,0 +1,5 @@
+repository: CSU-Agricultural-Water-Quality-Program/awqp-label-maker
+dictionary_path: config/als_data_cleaning_tool_dicts.R
+upstream_commit: 59abe2fb620d1b34bf3c54fbfb0062300e8f0146
+catalog_git_blob_sha: 38d4d858571acaadb9cb5d7c49425f0b2acd37da
+dictionary_md5: 9a6adc15d6bf980635d0377864562e96

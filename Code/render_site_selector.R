@@ -52,6 +52,16 @@ site_selector_single_site <- NULL
   safe
 }
 
+.site_selector_completed_report <- function(batch_summary, summary_file) {
+  completed <- which(batch_summary$status == "completed" & !is.na(batch_summary$html_file))
+  failed <- batch_summary$location[batch_summary$status == "failed"]
+  if (!length(completed)) stop("No site report completed. See the batch summary: ", summary_file, call. = FALSE)
+  if (length(failed)) warning("Site reports failed for: ", paste(failed, collapse = ", "),
+    ". Other completed reports are available. See ", summary_file, call. = FALSE, immediate. = TRUE)
+  message("Site-selector batch completed ", length(completed), " of ", nrow(batch_summary), " site reports.")
+  invisible(batch_summary$html_file[[completed[[1L]]]])
+}
+
 render_site_selector <- function(input_file,
                                  encoding = "UTF-8",
                                  run_all_sites = TRUE,
@@ -82,7 +92,8 @@ render_site_selector <- function(input_file,
 
   message("Building the cleaned data once for the site-selector run...")
   source(file.path(repo_dir, "Code", "file-merger.R"), local = environment())
-  site_selector_data <- returnAllFiles(d = directory, export = FALSE)
+  site_selector_data <- returnAllFiles(d = directory, export = FALSE,
+    qc_dir = getOption("awqp.qc.dir", file.path(output_root, "QC Inspection")))
   names(site_selector_data) <- tolower(names(site_selector_data))
 
   if (!"location.name" %in% names(site_selector_data)) {
@@ -185,7 +196,11 @@ render_site_selector <- function(input_file,
         report_dir, winslash = "/", mustWork = FALSE
       ),
       html_file = if (is.null(render_error)) rendered_file else NA_character_,
-      message = if (is.null(render_error)) "" else render_error,
+      message = if (!is.null(render_error)) render_error else {
+        qc <- attr(site_selector_data, "awqp_qc_report")
+        if (identical(qc$decision, "proceed_with_exclusions"))
+          paste0("Completed with documented input/sample exclusions. Inspect ", qc$csv_file) else ""
+      },
       stringsAsFactors = FALSE
     )
   }
@@ -200,21 +215,7 @@ render_site_selector <- function(input_file,
     utils::write.csv(batch_summary, summary_file, row.names = FALSE, na = "")
     message("Batch summary saved to: ", summary_file)
 
-    failed_locations <- batch_summary$location[batch_summary$status == "failed"]
-    if (length(failed_locations)) {
-      stop(
-        "Site-selector batch completed with failures for: ",
-        paste(failed_locations, collapse = ", "),
-        ". See the batch summary CSV for details."
-      )
-    }
-
-    message(
-      "Site-selector batch completed successfully for ",
-      nrow(batch_summary), " research sites."
-    )
-    # Return an HTML report so RStudio's Knit button has a valid preview target.
-    return(invisible(batch_summary$html_file[[1]]))
+    return(.site_selector_completed_report(batch_summary, summary_file))
   }
 
   if (batch_summary$status[[1]] == "failed") {

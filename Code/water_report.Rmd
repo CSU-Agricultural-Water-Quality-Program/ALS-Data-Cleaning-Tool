@@ -94,6 +94,8 @@ packageLoad(package.list)
 setwd(here::here())
 source(here::here("Code", "file-merger.R"), local = knitr::knit_global())
 dat <- returnAllFiles(d = directory, export = TRUE)
+dictionary_provenance <- attr(dat, "awqp_dictionary_provenance")
+sample_id_qc <- attr(dat, "awqp_qc_report")
 names(dat) <- tolower(names(dat))
 
 required_columns <- c("sample.id", "analyte", "result", "units", "collected",
@@ -276,6 +278,14 @@ site_plot <- function(site_data) {
 ```
 
 # Overview
+
+AWQP dictionary source: `r dictionary_provenance$source`.
+Upstream commit: `r dictionary_provenance$upstream_commit`.
+Catalog revision (Git blob): `r dictionary_provenance$catalog_git_blob_sha`.
+
+```{r sample-id-inspection, echo=FALSE, results='asis'}
+cat(awqp_qc_html(sample_id_qc))
+```
 
 This report covers collection dates from `r date_range_text`. Counts are
 calculated from distinct sample IDs, not analyte result rows. Laboratory blanks,

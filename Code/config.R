@@ -13,6 +13,19 @@
 # directory = where ALS raw data is stored (xls and htm)
 # tss_file_path = where TSS data excel file is stored (xlsx)
 
+# Shared AWQP dictionaries (set these options BEFORE sourcing file-merger.R
+# or knitting a report; defaults below apply when no options have been set).
+# options(awqp.dictionaries.offline = TRUE)  # never contact GitHub
+# options(awqp.dictionaries.commit = "<full 40-character upstream commit SHA>")
+# options(awqp.dictionaries.commit = NULL)  # follow upstream main again
+# options(awqp.dictionaries.timeout = 5)    # seconds per HTTP request
+# options(awqp.dictionaries.cache_dir = "./cache/awqp-dictionaries")
+# options(awqp.qc.dir = "C:/local-qc-reports") # optional inspection-report folder
+# options(awqp.qc.action = "ask")     # default: ask before excluding unresolved inputs
+# options(awqp.qc.action = "proceed") # explicit choice for noninteractive runs
+# options(awqp.qc.action = "stop")    # always stop after saving inspection reports
+# See Help Documents/Shared AWQP dictionaries.md for reproducible/offline runs.
+
 # Function to create directory if it doesn't exist
 create_directory_if_not_exists <- function(directory_path) {
   if (!file.exists(directory_path)) {

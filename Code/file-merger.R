@@ -43,7 +43,8 @@ package.list <- c("magrittr",
                   "xml2",
                   'tidyverse',
                   'lubridate',
-                  'stringr'
+                  'stringr',
+                  'jsonlite'
 )
 packageLoad <- function(packages){
   for (i in packages) {
@@ -57,114 +58,17 @@ packageLoad(package.list)
 
 # Global Variables
 # source file paths from config.r
-source('./Code/config.R')
+source('./Code/config.R', local = TRUE)
 
 
-# Dictionaries for interpreting sample ID codes
-# Generated from the AWQP Label Editor.
-# Paste this text over the existing dictionaries in the ALS Data Cleaning Tool.
-# Keep ARDEC numeric-free until the R parser can safely handle ARDEC 2200.
-location.dict <- list(
-  "ARDEC 2200" = "A2",
-  "Kerbel" = c("K", "KBI", "INF", "ST1", "ST2", "CT1", "CT2", "MT1", "MT2"),
-  "Upper Yampa" = c("UYM", "PZN", "PZS"),
-  "Legacy" = "LG",
-  "AVRC Star" = c("AV", "AVST1", "AVST2", "AVCT1", "AVCT2"),
-  "AVRC Cowpea" = c("COW", "T1", "T2", "T3", "T4"),
-  "Barley" = "BAR",
-  "Berthoud" = c("BT", "RVA", "RVB", "RVMID", "PZE", "PZW", "TDR", "TDL"),
-  "Big Hollow" = c("HOL", "CON", "UP", "DOWN", "MID"),
-  "Boulder Lake" = "BOL",
-  "Gunnison" = "GU",
-  "Molina" = "MOL",
-  "Fruita NT" = "FNT",
-  "Fruita W" = c("FW", "W1", "FW1", "W2", "FW2"),
-  "Fruita B" = c("FB", "FBR", "F_BR", "F-BR", "F-B", "BR"),
-  "Fruita F" = c("FF", "F1", "FF1", "F2", "FF2", "F3", "FF3", "F4", "FF4"),
-  "Fruita C" = c("FC", "C1", "FC1", "C2", "FC2"),
-  "Fruita A" = c("FA", "FALF", "F-ALF", "ALF"),
-  "Stagecoach" = c("SC", "SCISC", "SB", "SCI", "SB-SCI", "SCA", "SB-SCA", "SCO", "SB-SCO", "TR", "SB-TR", "MOR", "SB-MOR"),
-  "North Hunt Creek" = c("NHC", "ROAD", "CULV", "BURN", "ELVHUN", "ELV", "ELVYAM", "ELVCON", "KAR"),
-  "Jay Whaley Ranch" = c("JY", "JYN", "SEEP"),
-  "Yampa 2" = c("YTWO", "Y2"),
-  "Yellow Jacket" = "YJ",
-  "Lab Blank" = "BK",
-  "ARDEC South - Conv" = "ASC",
-  "ARDEC South - Org" = "ASO",
-  "North Sand Creek" = c("NSC", "J", "G", "F"),
-  "Knott Livestock" = c("TY", "OAK", "TROUT", "UPPER"),
-  "CEAP Boxelder" = c("CPBE", "IN1", "IN2", "BEE", "CP2", "CP1", "CP5", "CP4", "CP3", "CP6"),
-  "Method Blank" = "Method Blank",
-  "Lab Control Sample" = "Lab Control Sample"
-)
-
-# Kerbel and AVRC STAR share analytical treatment groups even though their sample-code tokens differ.
-trt.dict <- list(
-  "ST" = c("ST1", "ST2", "AVST1", "AVST2"),
-  "CT" = c("CT1", "CT2", "AVCT1", "AVCT2"),
-  "MT" = c("MT1", "MT2"),
-  "River A" = "RVA",
-  "River B" = "RVB",
-  "River Middle" = "RVMID",
-  "Piezometer East" = "PZE",
-  "Piezometer West" = "PZW",
-  "Tile Drainage River" = "TDR",
-  "Tile Drainage Lake" = "TDL",
-  "Confluence" = "CON",
-  "Upstream of Bridge" = "UP",
-  "Downstream of Bridge" = "DOWN",
-  "Middle at Bridge" = "MID",
-  "Piezometer North" = "PZN",
-  "Piezometer South" = "PZS",
-  "Fertilizer Treatment 1" = c("F1", "FF1"),
-  "Fertilizer Treatment 2" = c("F2", "FF2"),
-  "Fertilizer Treatment 3" = c("F3", "FF3"),
-  "Fertilizer Treatment 4" = c("F4", "FF4"),
-  "W1" = c("W1", "FW1"),
-  "W2" = c("W2", "FW2"),
-  "Cowpea Treatment 1" = "T1",
-  "Cowpea Treatment 2" = "T2",
-  "Cowpea Treatment 3" = "T3",
-  "Cowpea Treatment 4" = "T4",
-  "C1" = c("C1", "FC1"),
-  "C2" = c("C2", "FC2"),
-  "Stagecoach ISCO" = c("SCISC", "SC", "SB"),
-  "Stagecoach In" = c("SCI", "SB-SCI"),
-  "Stagecoach Above" = c("SCA", "SB-SCA"),
-  "Stagecoach Dam Outflow" = c("SCO", "SB-SCO"),
-  "The Ranch" = c("TR", "SB-TR"),
-  "Morrison Creek" = c("MOR", "SB-MOR"),
-  "NHC West (Peters County Road)" = "ROAD",
-  "NHC East (Ira Culvert)" = "CULV",
-  "NHC Right After Burn Scar" = "BURN",
-  "NHC Elvis Hunt Creek" = c("ELVHUN", "ELV"),
-  "Elvis Yampa River Pre-Confluence" = "ELVYAM",
-  "Elvis Yampa River Post-Confluence" = "ELVCON",
-  "Carrie VLE Ranch Inflow" = "KAR",
-  "Jay Whaley Ranch Inflow" = "JYN",
-  "Jay Whaley Seepage Face" = "SEEP",
-  "NSC Site J" = "J",
-  "NSC Site G" = "G",
-  "NSC Site F" = "F",
-  "Arapahoe Natl. Forest" = "ANF",
-  "Willow Creek" = "WC",
-  "Duck Pond" = "DP",
-  "Upper willow at @ culvert (swale)" = "CUL",
-  "Fish Pond" = "FP",
-  "Fire 2" = "FR2",
-  "Oak Creek" = "OAK",
-  "Trout Creek Out" = "TROUT",
-  "Trout Creek Upper" = "UPPER",
-  "ARDEC CP_IN1" = "IN1",
-  "ARDEC CP_IN2" = "IN2",
-  "ARDEC BEE" = "BEE",
-  "ARDEC CP2_WWTP" = "CP2",
-  "ARDEC CP1_58Ditch" = "CP1",
-  "ARDEC CP5_58Bridge" = "CP5",
-  "ARDEC CP4_Baby" = "CP4",
-  "Boxelder Creek by ARDEC 2200 after Larimer Ditch" = "CP3",
-  "ARDEC CP6_Flume" = "CP6"
-)
+# Shared location/treatment dictionaries. Sourcing uses the validated bundle;
+# each public processing call selects one fixed revision for the whole run.
+source('./Code/awqp-dictionaries.R', local = TRUE)
+source('./Code/sample-id-qc.R', local = TRUE)
+.awqp_bundle <- awqp_read_copy('./config/awqp-dictionaries')
+location.dict <- .awqp_bundle$dictionaries$location.dict
+trt.dict <- .awqp_bundle$dictionaries$trt.dict
+awqp.catalog.git_blob_sha <- .awqp_bundle$dictionaries$awqp.catalog.git_blob_sha
 
 method.dict <- list(
   "ISCO" = c("ISC"), # formerly had "IN", "OT", "0T" here, but I think it messed up labels
@@ -592,7 +496,8 @@ importDataXls <- function(file_path) {
 importDataKelso <- function(file_path) {
   # Selenium testing is done by the Kelso lab and is a csv file
   # read in csv file
-  df <- read_csv(file_path, show_col_types = FALSE) %>% 
+  source_df <- read_csv(file_path, show_col_types = FALSE)
+  df <- source_df %>%
     # create columns to be congruent with houston data
     # TODO: check if we actually need to add these NA cols to make it work, b/c we remove them later anyway in executeFxns
     mutate(METHOD =paste0(`Extraction Method`, sep = "-", Method),
@@ -616,6 +521,10 @@ importDataKelso <- function(file_path) {
     ) %>%
     # convert to data frame type
     data.frame() 
+  # Retain source identifiers/dates for QC without changing analytical columns.
+  source_context <- source_df %>% filter(`Sample Type` == 'SMPL')
+  context_columns <- intersect(c("Sample", "Date Collected", "Project", "Service Request", "Lab Code"), names(source_context))
+  attr(df, "awqp_source_context") <- as.data.frame(source_context[, context_columns, drop = FALSE])
   # return dataframe
   return(df) 
 }
@@ -692,36 +601,6 @@ cleanData <- function(df, file_path = NULL) {
 }
 
 # TODO: add the calculation of total N and Mineral P here
-validate_dictionary <- function(dict, dictionary_name) {
-  entries <- tibble::tibble(
-    key = rep(names(dict), lengths(dict)),
-    code = unname(unlist(dict, use.names = FALSE))
-  ) %>%
-    dplyr::mutate(normalized_code = toupper(trimws(code)))
-
-  conflicts <- entries %>%
-    dplyr::distinct(key, normalized_code) %>%
-    dplyr::count(normalized_code, name = "key_count") %>%
-    dplyr::filter(key_count > 1)
-
-  if (nrow(conflicts) > 0) {
-    conflict_details <- entries %>%
-      dplyr::filter(normalized_code %in% conflicts$normalized_code) %>%
-      dplyr::distinct(key, code) %>%
-      dplyr::arrange(code, key)
-    stop(
-      dictionary_name, " assigns the same code to multiple labels:\n",
-      paste0("  ", conflict_details$code, " -> ", conflict_details$key, collapse = "\n"),
-      call. = FALSE
-    )
-  }
-  invisible(dict)
-}
-
-escape_regex <- function(x) {
-  gsub("([][{}()+*^$|\\\\?.])", "\\\\\\1", x)
-}
-
 dict_to_regex <- function(dict) {
   tibble::tibble(
     key = names(dict),
@@ -814,6 +693,11 @@ validate_dictionary(trt.dict, "trt.dict")
 .eventcnt_rx <- dict_to_regex(eventCount.dict)
 
 processData <- function(df) {
+  awqp_check_sample_ids(
+    df$SAMPLE.ID,
+    list(location.dict, trt.dict, method.dict, eventType.dict, eventCount.dict),
+    list(.location_rx, .trt_rx)
+  )
   event_count_normalization <- normalize_event_count_for_mapping(df$SAMPLE.ID)
 
   df %>%
@@ -928,8 +812,8 @@ qa_scan <- function(df){
   )
 }
 
-dfTss <- function(tss_fp) {
-  df <- read_excel(tss_fp, sheet = "MasterData") %>%
+importTssData <- function(tss_fp) {
+  read_excel(tss_fp, sheet = "MasterData") %>%
     # Standardize the BAD_GOOD column to lowercase
     mutate(BAD_GOOD = tolower(BAD_GOOD)) %>%
     # Consolidate filtering steps
@@ -947,7 +831,11 @@ dfTss <- function(tss_fp) {
     rename(SAMPLE.ID = Sample_ID,
            COLLECTED = Collection_date,
            `Suspended Solids (Residue, Non-Filterable)` = `TSS_mg/L`,
-           `Specific Conductance` = `EC_mS/cm`) %>%
+           `Specific Conductance` = `EC_mS/cm`)
+}
+
+dfTss <- function(tss_fp) {
+  df <- importTssData(tss_fp) %>%
     # Omit NA values (if still needed, this would omit rows with NA in any remaining column)
     #na.omit() %>%
     # processData here to get other columns correctly designated
@@ -1154,6 +1042,8 @@ executeFxns <- function(file_path, kelso = FALSE, geo_key) {
   } else {
     df <- importData(file_path)
   }
+  attr(df, "awqp_source_context") <- NULL
+  if (!nrow(df)) return(NULL)
   
   df <- df %>%
     cleanData(file_path = file_path) %>%   # clean ALS/Kelso format
@@ -1179,6 +1069,8 @@ mergeFiles <- function(directory, tss_fp) {
                           pattern = "\\.(xls|csv)$", 
                           full.names = TRUE,
                           ignore.case = TRUE)
+  excluded_files <- get0(".awqp_excluded_files", ifnotfound = character(), inherits = TRUE)
+  file_list <- file_list[!awqp_qc_excluded_file(file_list, excluded_files)]
   # import houston data files
   data_files <- file_list[!grepl("-Samples|Kelso|kelso|kelos|Kelos", file_list)]
   print("Houston data files to be merged:")
@@ -1221,11 +1113,14 @@ mergeFiles <- function(directory, tss_fp) {
       bind_rows()
   } else {
     warning("⚠️ No metadata files found. Error below is likely due to this.\n")
-    data.frame()
+    data.frame(SAMPLE.ID = character(), COLLECTED = character(), LAB.ID = character())
   }
   
   # Merge Houston and Kelso data
   df_combined <- bind_rows(df_data, df_kelso)
+  if (!"SAMPLE.ID" %in% names(df_combined)) {
+    df_combined <- data.frame(SAMPLE.ID = character(), LAB.ID = character())
+  }
   
   # Merge combined data with metadata
   df_merge <- df_combined %>%
@@ -1240,17 +1135,20 @@ mergeFiles <- function(directory, tss_fp) {
   
   
   # Import TSS data to df with metadata
-  if (!is.null(tss_fp) && file.exists(tss_fp)) {
+  if (!is.null(tss_fp) && file.exists(tss_fp) && !awqp_qc_excluded_file(tss_fp, excluded_files)) {
     df_tss <- tryCatch({
       tss_data <- dfTss(tss_fp)
       message("✅ TSS data imported: ", nrow(tss_data), " rows.")
       tss_data
     }, error = function(e) {
+      if (inherits(e, "awqp_sample_id_error")) stop(e)
       warning("⚠️ Failed to read TSS file at: ", tss_fp, "\nError: ", e$message)
       data.frame()
     })
   } else {
-    warning("⚠️ TSS file not found or path is NULL: ", tss_fp)
+    if (!is.null(tss_fp) && awqp_qc_excluded_file(tss_fp, excluded_files)) {
+      warning("TSS input excluded by the QC decision; inspect the exclusions log: ", tss_fp)
+    } else warning("⚠️ TSS file not found or path is NULL: ", tss_fp)
     df_tss <- data.frame()
   }
   
@@ -1258,7 +1156,9 @@ mergeFiles <- function(directory, tss_fp) {
   # df_tss <- add_epa_columns(df_tss, input_type='tss')
   
   # Merge TSS data with the combined data
-  df <- bind_rows(df_merge, df_tss) %>%
+  df <- bind_rows(df_merge, df_tss)
+  if (!nrow(df)) stop("No interpretable result records remain for processing; inspect the QC exclusions log.", call. = FALSE)
+  df <- df %>%
     filter(!grepl("Analysis", ANALYTE, ignore.case = TRUE)) %>%
     mutate(
       # create analyte abbreviation column based on ANALYTE
@@ -1274,29 +1174,65 @@ mergeFiles <- function(directory, tss_fp) {
   # Drop only if the column exists
   cols_to_drop <- cols_to_drop[cols_to_drop %in% names(df)]
   df <- select(df, -all_of(cols_to_drop))
+  if (!nrow(df)) stop("No interpretable result records remain for processing; inspect the QC exclusions log.", call. = FALSE)
   
   return(df)
   
 }
 
+# A private environment keeps a run's dictionary and regex tables fixed,
+# including nested ALS/Kelso/TSS processing, without replacing session globals.
+.awqp_processing_run <- function() {
+  selected <- load_awqp_dictionaries()
+  run <- new.env(parent = environment(.awqp_processing_run))
+  run$location.dict <- selected$dictionaries$location.dict
+  run$trt.dict <- selected$dictionaries$trt.dict
+  run$.location_rx <- dict_to_regex(run$location.dict)
+  run$.trt_rx <- dict_to_regex(run$trt.dict)
+  for (name in c("processData", "executeFxns", "mergeFiles", "dfTss")) {
+    fn <- get(name, envir = parent.env(run))
+    environment(fn) <- run
+    assign(name, fn, envir = run)
+  }
+  run$provenance <- selected$provenance
+  run
+}
+
 # Define public functions (i.e., to be called by user)
-returnSingleFile <- function(path = file_path, export = FALSE) {
+returnSingleFile <- function(path = file_path, export = FALSE,
+                             qc_dir = getOption("awqp.qc.dir", file.path(report_dir, "QC Inspection"))) {
   # return and optionally export a single file for QA/QC
-  df <- executeFxns(path, kelso = FALSE, geo_key = geo_key)
+  run <- .awqp_processing_run()
+  metadata <- sub("\\.[^.]+$", "-Samples.xls", path)
+  inputs <- c(path, if (file.exists(metadata)) metadata)
+  qc <- awqp_preflight_inputs(run, inputs, c("ALS results", if (file.exists(metadata)) "metadata"), qc_dir)
+  df <- run$executeFxns(path, kelso = FALSE, geo_key = geo_key)
+  if (is.null(df) || !nrow(df)) stop("No interpretable samples remain in the selected file; inspect the QC exclusions log.", call. = FALSE)
+  attr(df, "awqp_dictionary_provenance") <- run$provenance
+  attr(df, "awqp_qc_report") <- qc
   if (export == TRUE) {
     # Get the current date in YYYY-MM-DD format
     currentDate <- format(Sys.Date(), "%Y-%m-%d")
     # Create a file name with the current date
     fileName <- file.path(report_dir, paste0("single_file_", currentDate, ".csv"))
     # Export the file with the new file name
+    write_awqp_provenance(run$provenance, fileName)
     write.csv(df, file = fileName, row.names = FALSE)
   }
   return(df)
 }
 
-returnAllFiles <- function(d = directory, tss_fp = tss_file_path, export = TRUE) {
+returnAllFiles <- function(d = directory, tss_fp = tss_file_path, export = TRUE,
+                          qc_dir = getOption("awqp.qc.dir", file.path(report_dir, "QC Inspection"))) {
   # return and optionally export all files for QA/QC
-  df <- mergeFiles(d, tss_fp)
+  run <- .awqp_processing_run()
+  inputs <- list.files(d, pattern = "\\.(xls|csv)$", full.names = TRUE, ignore.case = TRUE)
+  kinds <- ifelse(grepl("-Samples", inputs), "metadata",
+                  ifelse(grepl("Kelso|kelso|kelos|Kelos", inputs), "Kelso results", "ALS results"))
+  qc <- awqp_preflight_inputs(run, inputs, kinds, qc_dir, tss_file = tss_fp)
+  df <- run$mergeFiles(d, tss_fp)
+  attr(df, "awqp_dictionary_provenance") <- run$provenance
+  attr(df, "awqp_qc_report") <- qc
   # for debugging only; uncomment as necessary
   #View(df)
   if (export == TRUE) {
@@ -1305,6 +1241,7 @@ returnAllFiles <- function(d = directory, tss_fp = tss_file_path, export = TRUE)
     # Create a file name with the current date
     fileName <- file.path(report_dir, paste0("all_files_", currentDate, ".csv"))
     # Export the file with the new file name
+    write_awqp_provenance(run$provenance, fileName)
     write.csv(df, file = fileName, row.names = FALSE)
   }
   return(df)
