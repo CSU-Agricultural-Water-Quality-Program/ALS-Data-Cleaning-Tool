@@ -12,19 +12,7 @@ below.
 
 __Created By:__
 
-[**A.J. Brown**](https://sites.google.com/view/ansleyjbrown)  
-*Agricultural Data Scientist*  
-CSU Agricultural Water Quality Program  
-[Ansley.Brown@colostate.edu](mailto:Ansley.Brown@colostate.edu)
-
-and
-
-[**Abigail Coney**](https://github.com/orgs/CSU-Agricultural-Water-Quality-Program/people/tinyconey1)  
-*Active Undergraduate Research Assistant*
-
-**Molly "Caz" Bell**, [**Lauryn Howlett**](https://www.linkedin.com/in/laurynhowlett/)  
-**Former AWQP Student Research Assitants*  
-
+[**A.J. Brown**](https://sites.google.com/view/ansleyjbrown), **Molly "Caz" Bell**, [**Lauryn Howlett**](https://www.linkedin.com/in/laurynhowlett/), and **Abigail Coney**  
 
 
 ---
