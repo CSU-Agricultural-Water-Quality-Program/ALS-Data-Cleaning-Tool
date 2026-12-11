@@ -12,7 +12,7 @@ below.
 
 __Created By:__
 
-[**A.J. Brown**](https://sites.google.com/view/ansleyjbrown), **Molly "Caz" Bell**, [**Lauryn Howlett**](https://www.linkedin.com/in/laurynhowlett/), and **Abigail Coney**  
+[**A.J. Brown**](https://sites.google.com/view/ansleyjbrown), **Molly "Caz" Bell**, [**Lauryn Howlett**](https://www.linkedin.com/in/laurynhowlett/), and **Abigail Coney**
 
 
 ---
@@ -142,6 +142,17 @@ the batch as having documented exclusions. For unattended runs, explicitly set
 `options(awqp.qc.action = "proceed")` or `"stop"` before starting. Site-selector
 inspection files appear under `site_selector_temporary_results/QC Inspection/`;
 other processing calls default to `YTD Water Report/QC Inspection/`.
+
+The site-selector console shows progress by site and prints the actual paths to
+the sample inspection reports, exclusions CSV, and batch summary when they exist.
+The dated processing log records detailed warnings, EPA mapping diagnostics, and
+errors. Open the sample inspection HTML to review the affected sample IDs and
+source files. Open the batch summary CSV to check which site reports completed.
+
+Stagecoach labels use `SC-<treatment>-…`. The shared catalog resolves full prefixes
+such as `SC-TR` to the specific treatment, while historical standalone `SC` and
+`SB` prefixes still resolve to Stagecoach ISCO. See the
+[Stagecoach ID convention](Help%20Documents/Shared%20AWQP%20dictionaries.md#stagecoach-id-convention).
 Kelso collection dates and subcontract identifiers are retained for inspection;
 the Houston work order and metadata-file sample suffixes are kept distinct.
 Date checks use the available source date or the paired sample metadata rather

@@ -142,6 +142,19 @@ The validator preserves the original sample ID and existing parser mappings.
 It does not change duplicate flags: the existing parser detects `-D`, so accepting
 an attached suffix such as `-10D` does not itself classify that row as a duplicate.
 
+### Stagecoach ID convention
+
+New IDs put the Stagecoach location code `SC` before the treatment code. The
+shared catalog exports `SC-SCA`, `SC-SCI`, `SC-SCO`, `SC-MOR`, and `SC-TR`
+under both the Stagecoach location and their respective treatments. The full
+prefix takes precedence over its nested historical alias `SC`. Standalone `SC`
+and `SB` in older IDs still map to Stagecoach ISCO, as does the canonical
+treatment code `SCISC`. Historical compound prefixes such as `SB-SCI` still
+map to their specific treatments. When adding a Stagecoach treatment, enter its
+full `SC-<treatment>` alias in the Label Maker catalog and regenerate the R export.
+The ALS [bundled revision record](../config/awqp-dictionaries/revision.dcf)
+identifies the catalog version by upstream commit and catalog blob SHA.
+
 ### Warnings and manual inspection
 
 The audit distinguishes two kinds of findings:
@@ -180,9 +193,16 @@ summary retains the failures/exclusions messages. A failed site render does not
 prevent other sites from rendering or hide their completed reports; if no site
 can produce a report, the run explains that no report completed.
 
-When findings exist, the console warning gives sample IDs, available dates and
-work orders, and paths to `inspection.csv` and `inspection.html`. Every flagged
-record in the CSV includes the issue, severity, source file, paired metadata file
+The site-selector console shows one progress line per site and reports the
+completed and failed sites. It prints the paths to the inspection HTML and CSV
+when there are findings, `exclusions.csv` after a proceed decision, and the dated
+batch-summary CSV after a batch. Each run creates a
+`site_selector_processing_YYYY-MM-DD_*.log` with detailed sample-processing
+warnings, input-specific EPA mapping messages, and site-render errors. A
+preflight decision prompt appears after the inspection files are saved.
+Other processing calls display the full preflight warning in the console.
+
+Every flagged record in the inspection CSV includes the issue, severity, source file, paired metadata file
 when available, work-order source, and dictionary revisions. Work orders taken
 from filenames are explicitly labeled. Dates are linked by exact sample ID and
 work order when a work order is available, so a repeated ID in another work order

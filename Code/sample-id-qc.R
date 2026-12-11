@@ -330,6 +330,8 @@ awqp_preflight_inputs <- function(run, files, kinds, qc_dir, tss_file = NULL) {
   result$html_file <- file.path(folder, "inspection.html")
   if (any(result$issues$severity == "error")) result$decision <- "pending"
   awqp_qc_write(result, run$provenance)
+  signalCondition(structure(list(message = "Sample inspection report saved.", call = NULL,
+    report = result), class = c("awqp_sample_id_notice", "condition")))
   preview <- head(unique(result$issues[, c("sample_id", "collection_date", "work_order", "issue")]), 8L)
   warning("Manual inspection required (possible issues, not confirmed typos):\n",
           paste(apply(preview, 1L, function(x) paste(x, collapse = " | ")), collapse = "\n"),

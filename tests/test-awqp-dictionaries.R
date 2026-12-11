@@ -192,6 +192,20 @@ test("longest composite aliases retain precedence over nested single-letter code
   stopifnot(identical(result$location.name, c("Fruita B", "Fruita B", "Fruita A", "Stagecoach")),
             identical(result$SAMPLE.ID, ids))
 })
+test("Stagecoach site prefixes preserve specific treatments and standalone legacy ISCO", {
+  prefixes <- c("SC-SCA", "SC-SCI", "SC-SCO", "SC-MOR", "SC-TR",
+                "SC-SCISC", "SC", "SB", "SB-TR", "TR")
+  ids <- paste0(prefixes, "-01-GB-10")
+  result <- merger$processData(data.frame(SAMPLE.ID = ids))
+  stopifnot(all(result$location.name == "Stagecoach"),
+            identical(result$treatment.name, c("Stagecoach Above", "Stagecoach In",
+              "Stagecoach Dam Outflow", "Morrison Creek", "The Ranch",
+              rep("Stagecoach ISCO", 3L), "The Ranch", "The Ranch")),
+            identical(result$SAMPLE.ID, ids))
+  for (id in c("SC-MOR-TR-01-GB-10", "SC-MOR-FAKE-01-GB-10")) {
+    expect_error(merger$processData(data.frame(SAMPLE.ID = id)), "cannot unambiguously interpret")
+  }
+})
 test("historical numeric-D suffixes and site-qualified blanks retain existing mappings", {
   # Synthetic rows reproduce the ID formats reported during site-selector Knit.
   ids <- c("NHC-ELVYAM-01-GB-10D", "UYM-01-IN-GB-10D",

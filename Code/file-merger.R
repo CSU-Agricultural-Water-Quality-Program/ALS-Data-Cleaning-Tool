@@ -1051,7 +1051,7 @@ executeFxns <- function(file_path, kelso = FALSE, geo_key) {
     normalize_ec() %>%                     # optional EC normalization
     addCoord(geo_key) %>%                  # add spatial data
     flagData() %>%                         # QA/QC flags
-    add_epa_columns() %>% #input_type="ALS") %>%                  # ADD EPA COLUMNS HERE
+    add_epa_columns(input_name = basename(file_path)) %>%
     { select(., -all_of(
       c("REPORT.BASIS","PERCENT.MOISTURE","PERCENT.SOLID",
         "LAB.ID.y","MATRIX","HOLD")
@@ -1064,7 +1064,6 @@ executeFxns <- function(file_path, kelso = FALSE, geo_key) {
 
 mergeFiles <- function(directory, tss_fp) {
   # import all data files in the directory, merge, and return df
-  print("Merging files...")
   file_list <- list.files(path = directory,
                           pattern = "\\.(xls|csv)$", 
                           full.names = TRUE,
@@ -1073,16 +1072,13 @@ mergeFiles <- function(directory, tss_fp) {
   file_list <- file_list[!awqp_qc_excluded_file(file_list, excluded_files)]
   # import houston data files
   data_files <- file_list[!grepl("-Samples|Kelso|kelso|kelos|Kelos", file_list)]
-  print("Houston data files to be merged:")
-  print(data_files)
+  message("Houston data files: ", paste(data_files, collapse = ", "))
   # import kelso data files
   kelso_files <- file_list[grepl("Kelso|kelso|kelos|Kelos", file_list)]
-  print("Kelso data files to be merged:")
-  print(kelso_files)
+  message("Kelso data files: ", paste(kelso_files, collapse = ", "))
   # import meta data files
   meta_files <- file_list[grepl("-Samples", file_list)]
-  print("Metadata files to be merged:")
-  print(meta_files)
+  message("Metadata files: ", paste(meta_files, collapse = ", "))
   
   # merge houston data files
   if (length(data_files) > 0) {
