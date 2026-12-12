@@ -10,6 +10,21 @@ to interpret those IDs when laboratory results return. See the
 [workflow](#workflow) and [shared-dictionary settings](#shared-awqp-dictionaries)
 below.
 
+## Run a report
+
+- [Create site reports for all sites or one site](Help%20Documents/How%20to%20create%20site%20reports.md)
+- [Create the year-to-date water report for all sites](Help%20Documents/How%20to%20create%20the%20year-to-date%20water%20report.md)
+
+Open [ALS_Data_Cleaning_Tool.Rproj](ALS_Data_Cleaning_Tool.Rproj) in RStudio,
+open `Code/site_selector.Rmd` or `Code/water_report.Rmd`, and click **Knit**.
+
+**RStudio prompts.** **Run Custom Render Command?** asks permission to start
+the report using the command defined in its header. Choose **Yes** if you trust
+the copy of the AWQP repository you opened. RStudio may ask again in a new
+session. If **Sample-ID inspection** appears afterward, open the saved inspection
+report before deciding whether to stop and investigate or proceed with the
+unresolved samples or files excluded.
+
 __Created By:__
 
 [**A.J. Brown**](https://sites.google.com/view/ansleyjbrown), **Molly "Caz" Bell**, [**Lauryn Howlett**](https://www.linkedin.com/in/laurynhowlett/), and **Abigail Coney**
@@ -17,6 +32,7 @@ __Created By:__
 
 ---
 ## Table of Contents
+- [Run a report](#run-a-report)
 - [Repo Contents](#repo-contents)
 - [Workflow](#workflow)
 - [Shared AWQP dictionaries](#shared-awqp-dictionaries)
@@ -27,7 +43,7 @@ __Created By:__
 
 ## <u>Repo Contents</u>
 * **Code**
-    * **config.R** - an R script where data file paths are declared for use in the other scripts.  This is the only script that needs to be edited by the user to run the code locally.
+    * **config.R** - an R script that sets the input folder and TSS workbook used by both reports.
     * **file-merger.R** - a script that takes the raw files from ALS, cleans the data, and exports as a dataframe and/or CSV file for other uses
     * **awqp-dictionaries.R** - loads and validates shared location/treatment dictionaries, selects a fixed revision for each processing run, and writes dictionary provenance alongside CSV exports
     * **sample-id-qc.R** - audits input IDs and available dates/work orders before processing, and saves warnings plus inspection tables for manual review
@@ -46,7 +62,7 @@ __Created By:__
     * contains the YTD HTML report and merged CSV export produced by `water_report.Rmd`.
 * **site_selector_temporary_results**
     * contains site-specific outputs produced by `site_selector.Rmd`. By default, knitting the report creates one `<location>_YYYY-MM-DD` folder per research site plus a dated batch-summary CSV. Each site folder contains that site's HTML report, CSV export, and plot files.
-    * for a quick single-site run, set `site_selector_run_all_sites <- FALSE` at the top of `render_site_selector.R`, uncomment exactly one `site_selector_single_site` line, and knit `site_selector.Rmd`. Single-site output retains the shared-folder behavior used previously.
+    * single-site runs save their outputs directly in this folder. The [site report guide](Help%20Documents/How%20to%20create%20site%20reports.md) shows how to select a site.
 * **TSS**
     * a separate folder where an excel file exists containing example total suspended solids, electrical conductivity, and pH data is stored in the format congruent with what AWQP staff use in-house.  It is in a separate folder because this mimics the true deployment of this code outside of the github repo.
 * **ALS_Data_Cleaning_Tool.Rproj**
