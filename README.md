@@ -2,26 +2,40 @@
 # ALS Data Cleaning Tool
 A coding tool developed in R to take water analysis results exported from the [ALS WEBTRIEVE™ data portal](https://webtrieveus.alsenviro.com/Login.aspx). Exported data are cleaned, merged, and exported into archiving (e.g., CSV) or visual (e.g., HTML) formats. The tool also merges data produced in-house (i.e., pH, Total Suspended Soilds, and Specific Electrical Conductivity) with the final exported data. **Before using, please see the [data disclosure statement](#data-disclosure-statement-for-als-data-cleaning-tool) below.**
 
+The companion [AWQP Label Generator](https://awqp-label-maker.streamlit.app)
+prepares standardized sample IDs, labels, event tables, and ALS chain-of-custody
+tables before sampling. This R tool uses location and treatment dictionaries
+published by the [label-maker repository](https://github.com/CSU-Agricultural-Water-Quality-Program/awqp-label-maker)
+to interpret those IDs when laboratory results return. See the
+[workflow](#workflow) and [shared-dictionary settings](#shared-awqp-dictionaries)
+below.
+
+## Run a report
+
+- [Create site reports for all sites or one site](Help%20Documents/How%20to%20create%20site%20reports.md)
+- [Create the year-to-date water report for all sites](Help%20Documents/How%20to%20create%20the%20year-to-date%20water%20report.md)
+
+Open [ALS_Data_Cleaning_Tool.Rproj](ALS_Data_Cleaning_Tool.Rproj) in RStudio,
+open `Code/site_selector.Rmd` or `Code/water_report.Rmd`, and click **Knit**.
+
+**RStudio prompts.** **Run Custom Render Command?** asks permission to start
+the report using the command defined in its header. Choose **Yes** if you trust
+the copy of the AWQP repository you opened. RStudio may ask again in a new
+session. If **Sample-ID inspection** appears afterward, open the saved inspection
+report before deciding whether to stop and investigate or proceed with the
+unresolved samples or files excluded.
+
 __Created By:__
 
-[**A.J. Brown**](https://sites.google.com/view/ansleyjbrown)  
-*Agricultural Data Scientist*  
-CSU Agricultural Water Quality Program  
-[Ansley.Brown@colostate.edu](mailto:Ansley.Brown@colostate.edu)
-
-and
-
-[**Abigail Coney**](https://github.com/orgs/CSU-Agricultural-Water-Quality-Program/people/tinyconey1)  
-*Active Undergraduate Research Assistant*
-
-**Molly "Caz" Bell**, [**Lauryn Howlett**](https://www.linkedin.com/in/laurynhowlett/)  
-**Former AWQP Student Research Assitants*  
-
+[**A.J. Brown**](https://sites.google.com/view/ansleyjbrown), **Molly "Caz" Bell**, [**Lauryn Howlett**](https://www.linkedin.com/in/laurynhowlett/), and **Abigail Coney**
 
 
 ---
 ## Table of Contents
+- [Run a report](#run-a-report)
 - [Repo Contents](#repo-contents)
+- [Workflow](#workflow)
+- [Shared AWQP dictionaries](#shared-awqp-dictionaries)
 - [Some Helpful Troubleshooting Notes](#some-helpful-troubleshooting-notes)
 - [Future Developments](#future-developments)
 - [Data Disclosure Statement for ALS-Data-Cleaning-Tool](#data-disclosure-statement-for-als-data-cleaning-tool)
@@ -29,20 +43,26 @@ and
 
 ## <u>Repo Contents</u>
 * **Code**
-    * **config.R** - an R script where data file paths are declared for use in the other scripts.  This is the only script that needs to be edited by the user to run the code locally.
+    * **config.R** - an R script that sets the input folder and TSS workbook used by both reports.
     * **file-merger.R** - a script that takes the raw files from ALS, cleans the data, and exports as a dataframe and/or CSV file for other uses
+    * **awqp-dictionaries.R** - loads and validates shared location/treatment dictionaries, selects a fixed revision for each processing run, and writes dictionary provenance alongside CSV exports
+    * **sample-id-qc.R** - audits input IDs and available dates/work orders before processing, and saves warnings plus inspection tables for manual review
     * **site_selector.Rmd** - a markdown script that batch-produces dated folders of site-specific HTML reports, plots, and CSV exports; it can also render one selected site for quick inspection
     * **render_site_selector.R** - the rendering helper used by `site_selector.Rmd` to discover sites in the current data and keep each site's batch outputs together
     * **water_report.Rmd** - a markdown script that produces a summary of all water quality data for all sites on a YTD basis
 * **Data**
     * a folder containing example data to use in script execution ([please see data disclosure statement](#data-disclosure-statement-for-als-data-cleaning-tool)).
+* **config/awqp-dictionaries**
+    * the tracked dictionary snapshot and its upstream revision metadata; provides offline operation before the first successful download
+* **cache/awqp-dictionaries**
+    * runtime copies of validated upstream dictionaries, separated by Git commit and ignored by Git; processing runs never overwrite the tracked snapshot
 * **figures**
     * a folder containing the AWQP logo for use in this README.
 * **YTD Water Report**
     * contains the YTD HTML report and merged CSV export produced by `water_report.Rmd`.
 * **site_selector_temporary_results**
     * contains site-specific outputs produced by `site_selector.Rmd`. By default, knitting the report creates one `<location>_YYYY-MM-DD` folder per research site plus a dated batch-summary CSV. Each site folder contains that site's HTML report, CSV export, and plot files.
-    * for a quick single-site run, set `site_selector_run_all_sites <- FALSE` at the top of `render_site_selector.R`, uncomment exactly one `site_selector_single_site` line, and knit `site_selector.Rmd`. Single-site output retains the shared-folder behavior used previously.
+    * single-site runs save their outputs directly in this folder. The [site report guide](Help%20Documents/How%20to%20create%20site%20reports.md) shows how to select a site.
 * **TSS**
     * a separate folder where an excel file exists containing example total suspended solids, electrical conductivity, and pH data is stored in the format congruent with what AWQP staff use in-house.  It is in a separate folder because this mimics the true deployment of this code outside of the github repo.
 * **ALS_Data_Cleaning_Tool.Rproj**
@@ -50,60 +70,115 @@ and
 * **AWQP Water Processing ID Key 2023**
     * a separate excel file that details the ID protocols used to label each water sample, that is the basis for this codebase to dissect information back into a more useable format.
 
-## <u>Code Workflow
+## Workflow
+
+The shared catalog connects sample preparation to interpretation of laboratory
+results. Labels and dictionaries are separate outputs of the label-maker tool;
+the ALS tool downloads the published dictionaries without requiring colleagues
+to copy R code manually.
+
 ```mermaid
-
 flowchart TD
+    subgraph preparation["Sample preparation: AWQP Label Generator"]
+        catalog["Shared location and treatment catalog"]:::catalog
+        maker["Generate sample IDs and labels<br/>Export event and ALS COC tables"]:::catalog
+        labels["Label bottles and collect samples"]:::field
+        catalog --> maker --> labels
+    end
 
-water((Water Sample
- Collection and 
- Processing)):::wat --> ALS & AWQP
+    subgraph analysis["Laboratory analysis"]
+        als["ALS Houston / Kelso<br/>Results and sample metadata"]:::lab
+        awqp["AWQP laboratory<br/>TSS, pH, and conductivity workbook"]:::lab
+    end
+    labels --> als & awqp
 
- subgraph "Lab Analysis"                 
-    ALS(ALS Environmental Laboratories):::als --> houston  & Kelso
-    Kelso(Kelso, WA Laboratory \n ):::labs --> kelso
-    houston(Houston, TX Laboratory):::labs--> result & sample
-    AWQP --> tss(TSS Data):::dat
-    
-end
-    tss --> file(Local file folder)
-    result(Nutrient Results Data):::dat --> file
-    sample(Sample Meta Data):::dat --> file
-    kelso(Heavy Metal Data):::dat --> file
-    AWQP(AWQP Laboratory):::labs --> tss
+    subgraph dictionaries["Shared location and treatment dictionaries"]
+        published["Published R dictionary<br/>in the label-maker repository"]:::catalog
+        localCopies["Validated local dictionaries<br/>Cache, then bundled snapshot"]:::local
+        loader["Select and validate dictionaries<br/>Once per processing run"]:::process
+        published -->|Online update check| loader
+        localCopies -->|Offline or update fails| loader
+    end
+    catalog -->|Publish R export| published
 
-subgraph "ALS Data Cleaning Tool"
+    subgraph processing["ALS Data Cleaning Tool: R"]
+        clean["Import and clean laboratory data"]:::process
+        interpret["Interpret sample IDs<br/>using the selected dictionaries"]:::process
+        merge["Merge results and metadata<br/>Apply QA/QC and output mappings"]:::process
+        clean --> interpret --> merge
+    end
+    als & awqp --> clean
+    loader --> interpret
 
-    file:::r --> import(Import Data):::r
-    import --> clean(Clean Data):::r
-    clean --> merge(Merge Data):::r
-    merge --> export(Process & Export Data):::r
-end
+    subgraph outputs["Analysis outputs"]
+        sites["Site reports, plots, and CSVs<br/>All sites or one selected site"]:::output
+        ytd["Year-to-date water report<br/>and merged CSV"]:::output
+        csv["Standalone merged CSV<br/>for archiving and analysis"]:::output
+    end
+    merge --> sites & ytd & csv
 
-subgraph "Results"
-    export -->|Site-Specific Report and Data| E{{Creates data report for one, 
-    user-selected research site}}:::out
-    
-    export -->|Water Sample Report for All Samples| D{{Creates data report for all
-    collected water sample data in local file folder}}:::out
-   
-    export -->|Master Database| F{{Export final data into master database for
-    future use}}:::out
-end
+    click maker "https://awqp-label-maker.streamlit.app" "Open the AWQP Label Generator"
+    click published "https://github.com/CSU-Agricultural-Water-Quality-Program/awqp-label-maker/blob/main/config/als_data_cleaning_tool_dicts.R" "View the published R dictionary"
 
-classDef labs fill:#E3CDB1, stroke:#333, stroke-width:2px
-
-classDef dat fill:#82C503, stroke:#333, stroke-width:2px
-
-classDef als fill:##CCCCCC, stroke:#333, stroke-width:2px
-
-classDef wat fill:#008FB3, stroke:#333, stroke-width:2px, color:#fff
-
-classDef r fill:#006144, stroke:#333, stroke-width:2px, color:#fff
-
-classDef out fill:#C8C372, stroke:#333, stroke-width:2px, color:#000000
-
+    classDef catalog fill:#DCECE6,stroke:#006144,color:#153B2C
+    classDef field fill:#008FB3,stroke:#005E75,color:#FFFFFF
+    classDef lab fill:#E3CDB1,stroke:#6F4D25,color:#332719
+    classDef local fill:#F1F3F5,stroke:#59636E,color:#24292F
+    classDef process fill:#006144,stroke:#004B34,color:#FFFFFF
+    classDef output fill:#C8C372,stroke:#716C2A,color:#242400
 ```
+
+## Shared AWQP dictionaries
+
+Use the [AWQP Label Generator app](https://awqp-label-maker.streamlit.app) to
+prepare sample labels. Its [repository and documentation](https://github.com/CSU-Agricultural-Water-Quality-Program/awqp-label-maker)
+describe catalog editing and publication. The generated
+[R dictionary](https://github.com/CSU-Agricultural-Water-Quality-Program/awqp-label-maker/blob/main/config/als_data_cleaning_tool_dicts.R)
+supplies `location.dict`, `trt.dict`, and the catalog revision to this tool.
+Other laboratory, analyte, unit, and result dictionaries remain in the ALS tool.
+
+- **Normal runs:** check for an upstream update once at the start, validate any
+  download, and keep the selected dictionary fixed throughout processing.
+- **Offline runs or failed updates:** use the last validated cache, then the
+  bundled snapshot if no valid cache is available. Ordinary downloads require
+  no API key or GitHub account.
+- **Reproducible runs:** pin a full upstream Git commit. A pinned run must use
+  that exact revision or stop; it never substitutes another catalog.
+
+Historical aliases remain available in the shared dictionaries. Before processing,
+a preflight audit checks the inputs and saves an inspection CSV and HTML when
+it finds possible issues. Warnings identify sample IDs, available collection dates,
+work orders, source files, and the reason for review. A flag does not establish
+that a value is wrong. Review-only findings can proceed with the existing parser;
+unrecognized codes, conflicting sample-ID interpretations, or unreadable inputs
+trigger a proceed/stop choice after the complete inspection report is saved.
+Proceeding processes interpretable records and logs excluded samples/files in
+`exclusions.csv`; the choice is recorded in `decision.dcf`, and reports identify
+the batch as having documented exclusions. For unattended runs, explicitly set
+`options(awqp.qc.action = "proceed")` or `"stop"` before starting. Site-selector
+inspection files appear under `site_selector_temporary_results/QC Inspection/`;
+other processing calls default to `YTD Water Report/QC Inspection/`.
+
+The site-selector console shows progress by site and prints the actual paths to
+the sample inspection reports, exclusions CSV, and batch summary when they exist.
+The dated processing log records detailed warnings, EPA mapping diagnostics, and
+errors. Open the sample inspection HTML to review the affected sample IDs and
+source files. Open the batch summary CSV to check which site reports completed.
+
+Stagecoach labels use `SC-<treatment>-…`. The shared catalog resolves full prefixes
+such as `SC-TR` to the specific treatment, while historical standalone `SC` and
+`SB` prefixes still resolve to Stagecoach ISCO. See the
+[Stagecoach ID convention](Help%20Documents/Shared%20AWQP%20dictionaries.md#stagecoach-id-convention).
+Kelso collection dates and subcontract identifiers are retained for inspection;
+the Houston work order and metadata-file sample suffixes are kept distinct.
+Date checks use the available source date or the paired sample metadata rather
+than requiring a date column in every result export.
+Each CSV export has an adjacent `.awqp-dictionaries.dcf` file recording its
+upstream commit and catalog revision without adding data columns; both HTML
+report templates display these revisions as well.
+
+See the [R workflow guide](Help%20Documents/Shared%20AWQP%20dictionaries.md) for
+the R options, cache locations, provenance records, and validation tests.
 
 ## <u>Some Helpful Troubleshooting Notes</u>
 

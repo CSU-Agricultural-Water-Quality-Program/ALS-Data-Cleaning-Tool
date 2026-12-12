@@ -80,9 +80,15 @@ if (!is.null(params$data_rds) && file.exists(params$data_rds)) {
   dat <- readRDS(params$data_rds)
 } else {
   source('./Code/file-merger.R')
-  dat <- returnAllFiles(d = directory, export = FALSE)
+  dat <- returnAllFiles(d = directory, export = FALSE,
+    qc_dir = getOption("awqp.qc.dir", file.path(site_selector_dir, "QC Inspection")))
 }
 colnames(dat) <- tolower(names(dat))
+dictionary_provenance <- attr(dat, "awqp_dictionary_provenance")
+sample_id_qc <- attr(dat, "awqp_qc_report")
+# The batch data RDS carries its original revision; never reload dictionaries here.
+source('./Code/awqp-dictionaries.R', local = TRUE)
+source('./Code/sample-id-qc.R', local = TRUE)
 ```
 
 ```{r, include=FALSE}
@@ -178,6 +184,16 @@ event_labeller <- function(values) setNames(paste0(values, "\n", format(label_ma
 
 # Location Selected: <span style="color:#4CAF50">`r loc`</span>
 
+AWQP dictionary source: `r dictionary_provenance$source`.
+Upstream commit: `r dictionary_provenance$upstream_commit`.
+Catalog revision (Git blob): `r dictionary_provenance$catalog_git_blob_sha`.
+
+## Sample-ID inspection
+
+```{r sample-id-inspection, echo=FALSE, results='asis'}
+cat(awqp_qc_html(sample_id_qc, sample_ids = dat$sample.id[dat$location.name == loc]))
+```
+
 ```{r, include=FALSE}
 # Export selected-site CSV
 csv_data <- function(df, location_name) {
@@ -187,6 +203,7 @@ csv_data <- function(df, location_name) {
     report_output_dir,
     paste0(safe_location_name, "_data_", report_run_date, ".csv")
   )
+  write_awqp_provenance(dictionary_provenance, file_name)
   write.csv(location_data, file = file_name, row.names = FALSE)
   return(file_name)
 }

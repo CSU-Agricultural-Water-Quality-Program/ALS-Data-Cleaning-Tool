@@ -52,10 +52,21 @@ site_selector_single_site <- NULL
   safe
 }
 
+.site_selector_completed_report <- function(batch_summary, summary_file) {
+  completed <- which(batch_summary$status == "completed" & !is.na(batch_summary$html_file))
+  failed <- batch_summary$location[batch_summary$status == "failed"]
+  if (!length(completed)) stop("No site report completed. See the batch summary: ", summary_file, call. = FALSE)
+  if (length(failed)) warning("Site reports failed for: ", paste(failed, collapse = ", "),
+    ". Other completed reports are available. See ", summary_file, call. = FALSE, immediate. = TRUE)
+  message("Site-selector batch completed ", length(completed), " of ", nrow(batch_summary), " site reports.")
+  invisible(batch_summary$html_file[[completed[[1L]]]])
+}
+
 render_site_selector <- function(input_file,
                                  encoding = "UTF-8",
                                  run_all_sites = TRUE,
-                                 single_site = NULL) {
+                                 single_site = NULL,
+                                 output_root = NULL) {
   if (!requireNamespace("rmarkdown", quietly = TRUE)) {
     stop("Package 'rmarkdown' is required to render the site selector.")
   }
@@ -73,16 +84,55 @@ render_site_selector <- function(input_file,
     winslash = "/",
     mustWork = TRUE
   )
-  output_root <- file.path(repo_dir, "site_selector_temporary_results")
+  if (is.null(output_root)) output_root <- file.path(repo_dir, "site_selector_temporary_results")
   dir.create(output_root, recursive = TRUE, showWarnings = FALSE)
+  output_root <- normalizePath(output_root, winslash = "/", mustWork = TRUE)
+  run_date <- format(Sys.Date(), "%Y-%m-%d")
+  log_file <- tempfile(paste0("site_selector_processing_", run_date, "_"),
+                       tmpdir = output_root, fileext = ".log")
+  log_connection <- file(log_file, open = "wt", encoding = "UTF-8")
+  on.exit({
+    close(log_connection)
+    message("Processing log (warnings and errors): ", log_file)
+  }, add = TRUE)
+
+  log_step <- function(step, code) {
+    log_condition <- function(level, condition) {
+      detail <- sub("[\r\n]+$", "", conditionMessage(condition))
+      writeLines(paste0("[", step, "] ", level, " ", detail), log_connection)
+      flush(log_connection)
+    }
+    withCallingHandlers(code,
+      message = function(m) {
+        log_condition("INFO", m)
+        invokeRestart("muffleMessage")
+      },
+      warning = function(w) {
+        log_condition("WARNING", w)
+        if (getOption("warn") < 2L) invokeRestart("muffleWarning")
+      },
+      error = function(e) log_condition("ERROR", e),
+      awqp_sample_id_notice = function(notice) {
+        if (identical(notice$report$decision, "pending")) {
+          # Outside the logging handlers once this notice is being handled.
+          message("Some samples or input files need review before processing can continue.\n",
+                  "Open the sample inspection report: ", notice$report$html_file)
+        }
+      }
+    )
+  }
 
   old_working_directory <- getwd()
   on.exit(setwd(old_working_directory), add = TRUE)
   setwd(repo_dir)
 
-  message("Building the cleaned data once for the site-selector run...")
-  source(file.path(repo_dir, "Code", "file-merger.R"), local = environment())
-  site_selector_data <- returnAllFiles(d = directory, export = FALSE)
+  message("Preparing sample results for the site reports...")
+  site_selector_data <- log_step("Sample processing", {
+    source(file.path(repo_dir, "Code", "file-merger.R"), local = environment())
+    returnAllFiles(d = directory, export = FALSE,
+      qc_dir = getOption("awqp.qc.dir", file.path(output_root, "QC Inspection")))
+  })
+  qc <- attr(site_selector_data, "awqp_qc_report")
   names(site_selector_data) <- tolower(names(site_selector_data))
 
   if (!"location.name" %in% names(site_selector_data)) {
@@ -124,7 +174,18 @@ render_site_selector <- function(input_file,
   saveRDS(site_selector_data, data_rds)
   on.exit(unlink(data_rds), add = TRUE)
 
-  run_date <- format(Sys.Date(), "%Y-%m-%d")
+  output_format <- NULL
+  if (rmarkdown::pandoc_available("3.8")) {
+    yaml_format <- rmarkdown::default_output_format(input_file)
+    if (identical(yaml_format$name, "html_document")) {
+      output_format <- do.call(rmarkdown::html_document, yaml_format$options)
+      # Older rmarkdown versions emit a Pandoc flag that is deprecated in 3.8.
+      args <- output_format$pandoc$args
+      args[args == "--no-highlight"] <- "--syntax-highlighting=none"
+      output_format$pandoc$args <- args
+    }
+  }
+
   batch_results <- vector("list", length(locations_to_render))
 
   for (i in seq_along(locations_to_render)) {
@@ -155,9 +216,10 @@ render_site_selector <- function(input_file,
 
     render_error <- NULL
     rendered_file <- tryCatch(
-      rmarkdown::render(
+      log_step(location, rmarkdown::render(
         input = input_file,
         encoding = encoding,
+        output_format = output_format,
         output_file = html_name,
         output_dir = report_dir,
         params = list(
@@ -169,10 +231,11 @@ render_site_selector <- function(input_file,
           run_date = run_date
         ),
         envir = new.env(parent = globalenv()),
-        quiet = FALSE
-      ),
+        quiet = TRUE
+      )),
       error = function(e) {
         render_error <<- conditionMessage(e)
+        message("Could not create the report for ", location, ". See the processing log for details.")
         NA_character_
       }
     )
@@ -185,12 +248,28 @@ render_site_selector <- function(input_file,
         report_dir, winslash = "/", mustWork = FALSE
       ),
       html_file = if (is.null(render_error)) rendered_file else NA_character_,
-      message = if (is.null(render_error)) "" else render_error,
+      message = if (!is.null(render_error)) render_error else {
+        if (identical(qc$decision, "proceed_with_exclusions"))
+          paste0("Completed with documented input/sample exclusions. Inspect ", qc$csv_file) else ""
+      },
       stringsAsFactors = FALSE
     )
   }
 
   batch_summary <- do.call(rbind, batch_results)
+  if (!is.null(qc$html_file)) {
+    review_count <- sum(qc$issues$severity == "review")
+    exclusion_count <- sum(qc$issues$severity == "error")
+    message("Sample inspection found ", review_count, " review and ", exclusion_count,
+            " exclusion entries.\n",
+            "Sample inspection report: ", qc$html_file, "\n",
+            "Sample inspection CSV: ", qc$csv_file)
+    if (identical(qc$decision, "proceed_with_exclusions")) {
+      message("Excluded samples and inputs: ", file.path(dirname(qc$csv_file), "exclusions.csv"))
+    }
+  } else {
+    message("Sample inspection found no issues.")
+  }
 
   if (isTRUE(run_all_sites)) {
     summary_file <- file.path(
@@ -200,21 +279,7 @@ render_site_selector <- function(input_file,
     utils::write.csv(batch_summary, summary_file, row.names = FALSE, na = "")
     message("Batch summary saved to: ", summary_file)
 
-    failed_locations <- batch_summary$location[batch_summary$status == "failed"]
-    if (length(failed_locations)) {
-      stop(
-        "Site-selector batch completed with failures for: ",
-        paste(failed_locations, collapse = ", "),
-        ". See the batch summary CSV for details."
-      )
-    }
-
-    message(
-      "Site-selector batch completed successfully for ",
-      nrow(batch_summary), " research sites."
-    )
-    # Return an HTML report so RStudio's Knit button has a valid preview target.
-    return(invisible(batch_summary$html_file[[1]]))
+    return(.site_selector_completed_report(batch_summary, summary_file))
   }
 
   if (batch_summary$status[[1]] == "failed") {
